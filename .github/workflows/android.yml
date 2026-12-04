@@ -3,11 +3,7 @@ name: Build Android APK
 on:
   workflow_dispatch:
   push:
-    paths:
-      - "app/**"
-      - "build.gradle"
-      - "settings.gradle"
-      - ".github/workflows/android.yml"
+    branches: [main]
 
 jobs:
   build:
@@ -23,18 +19,31 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Verify Android SDK
+      - name: Configure Android SDK
+        shell: bash
         run: |
           echo "Android SDK: $ANDROID_HOME"
-          sdkmanager --version
+
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "Android command-line tools not found"
+            exit 1
+          fi
+
+          echo "Found SDK Manager: $SDKMANAGER"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
+
+          "$SDKMANAGER" --version
 
       - name: Accept Android SDK licenses
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
+          yes | "$SDKMANAGER" --licenses || true
 
       - name: Install Android SDK packages
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v5
